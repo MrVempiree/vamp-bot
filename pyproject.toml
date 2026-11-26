@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vamp-bot"
+version = "0.1.0"
+description = "A platform-agnostic chat-bot framework core: command router, middleware, rate limiting, adapters, and an offline simulator."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lavish Gangwar" }]
+keywords = ["chatbot", "bot-framework", "middleware", "rate-limiting"]
+
+[project.scripts]
+vamp-bot = "vamp_bot.simulator:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
