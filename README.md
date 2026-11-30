@@ -124,6 +124,30 @@ Discord-style mapping works the same way with `discord_to_message` and
 `reply_to_discord`. To support another platform, write two small functions
 like these — the router and commands stay unchanged.
 
+## Reminders
+
+`/remind <minutes> <text>` stores a reminder; `/reminders` lists yours. A
+reminder is only *delivered* when you call `bot.deliver_reminders(now)` —
+or `deliver_due_reminders(store, now, sender)` directly — with a registered
+sender: any object with a `send(chat_id, text)` method, typically a thin
+wrapper around your platform's client:
+
+```python
+from datetime import datetime, timedelta
+from vamp_bot import ConsoleSender, Message, create_demo_bot
+
+bot = create_demo_bot(sender=ConsoleSender())  # prints deliveries; swap in your own sender
+bot.handle(Message(user_id="1", text="/remind 5 drink water", chat_id="chat-1"))
+bot.deliver_reminders(datetime.now() + timedelta(minutes=6))
+# bot> ⏰ Reminder: drink water
+```
+
+Without a registered sender, reminders stay queued and are never sent:
+vamp-bot ships no live bot client and makes no network calls — you bring
+the sender, the framework brings the scheduling. The offline simulator
+demonstrates this end to end: `vamp-bot simulate --demo` jumps 6 minutes
+after the sample conversation and delivers the sample reminder.
+
 ## Tests
 
 ```bash
@@ -131,7 +155,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
 The suite covers routing, argument parsing, middleware order, rate limiting,
-adapter mapping, the demo commands, and the simulator.
+adapter mapping, the demo commands, reminder delivery through a fake
+adapter, and the simulator.
 
 ## License
 

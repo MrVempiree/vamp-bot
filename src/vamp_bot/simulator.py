@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import datetime, timedelta
 
+from .adapters import ConsoleSender
 from .commands import create_demo_bot
 from .core import Bot, Message
 
@@ -53,10 +55,23 @@ def main(argv=None) -> int:
     simulate.add_argument("--demo", action="store_true", help="Run the built-in sample conversation")
     args = parser.parse_args(argv)
 
-    bot = create_demo_bot()
     if args.command in (None, "simulate") and getattr(args, "demo", False):
-        messages = SAMPLE_MESSAGES
-    elif args.command == "simulate":
+        # Demo clock: after the sample conversation, jump 6 minutes so the
+        # "/remind 5 stretch and drink water" line is due, then deliver it
+        # through the registered sender — end-to-end reminder delivery.
+        now_holder = {"now": datetime.now()}
+        bot = create_demo_bot(
+            clock=lambda: now_holder["now"], sender=ConsoleSender()
+        )
+        for line in run_simulation(bot, SAMPLE_MESSAGES):
+            print(line)
+        print("--- 6 minutes later ---")
+        now_holder["now"] += timedelta(minutes=6)
+        bot.deliver_reminders(now_holder["now"])
+        return 0
+
+    bot = create_demo_bot(sender=ConsoleSender())
+    if args.command == "simulate":
         messages = [pair for pair in (_parse_line(line) for line in sys.stdin) if pair]
     else:
         parser.print_help()
@@ -64,6 +79,7 @@ def main(argv=None) -> int:
 
     for line in run_simulation(bot, messages):
         print(line)
+    bot.deliver_reminders(datetime.now())
     return 0
 
 

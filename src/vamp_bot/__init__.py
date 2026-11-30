@@ -1,12 +1,13 @@
 """vamp-bot — a platform-agnostic chat-bot framework core by Lavish Gangwar."""
 
 from .adapters import (
+    ConsoleSender,
     discord_to_message,
     reply_to_discord,
     reply_to_telegram,
     telegram_to_message,
 )
-from .commands import Reminders, create_demo_bot, register_demo_commands
+from .commands import Reminders, create_demo_bot, deliver_due_reminders, register_demo_commands
 from .core import (
     AllowlistMiddleware,
     Bot,
@@ -25,6 +26,7 @@ __version__ = "0.1.0"
 __all__ = [
     "AllowlistMiddleware",
     "Bot",
+    "ConsoleSender",
     "Context",
     "LoggingMiddleware",
     "Message",
@@ -34,6 +36,7 @@ __all__ = [
     "Reply",
     "Router",
     "create_demo_bot",
+    "deliver_due_reminders",
     "discord_to_message",
     "parse_command",
     "register_demo_commands",

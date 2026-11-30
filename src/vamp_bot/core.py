@@ -177,6 +177,31 @@ class Bot:
     def __init__(self, prefix: str = "/") -> None:
         self.router = Router(prefix=prefix)
         self.middlewares: list = []
+        self.sender = None
+        self.reminders = None
+
+    def set_sender(self, sender) -> "Bot":
+        """Register the adapter that delivers outbound messages.
+
+        ``sender`` is any object with a ``send(chat_id, text)`` method —
+        typically a thin wrapper around a platform's own client. Reminders
+        (see :mod:`vamp_bot.commands`) are delivered through it; without a
+        registered sender they stay queued. Returns self for chaining.
+        """
+        self.sender = sender
+        return self
+
+    def deliver_reminders(self, now) -> int:
+        """Deliver due reminders through the registered sender.
+
+        Returns the number delivered: 0 when no sender is registered or
+        no reminder store is attached (see ``register_demo_commands``).
+        """
+        if self.sender is None or self.reminders is None:
+            return 0
+        from .commands import deliver_due_reminders
+
+        return deliver_due_reminders(self.reminders, now, self.sender)
 
     def use(self, middleware: Middleware) -> "Bot":
         self.middlewares.append(middleware)

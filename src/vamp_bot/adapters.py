@@ -42,3 +42,15 @@ def discord_to_message(payload: dict) -> Message:
 def reply_to_discord(reply: Reply) -> dict:
     """Convert a Reply into a Discord-style message payload."""
     return {"content": reply.text, "channel_id": reply.chat_id}
+
+
+class ConsoleSender:
+    """A sender that prints deliveries to stdout (simulator/demo use).
+
+    Real deployments replace this with a thin wrapper around the
+    platform's own client — ``send`` is where the platform call goes.
+    ``chat_id`` is the destination a real adapter would send to.
+    """
+
+    def send(self, chat_id: str, text: str) -> None:
+        print(f"bot> {text}")
