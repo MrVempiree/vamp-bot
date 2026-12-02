@@ -26,6 +26,41 @@ class Reminders:
     def list_for(self, user_id: str) -> list:
         return list(self._items.get(str(user_id), []))
 
+    def peek_due(self, now: datetime) -> list:
+        """Return every reminder due at or before ``now`` without removing it.
+
+        Each item is ``(user_id, due, text, chat_id)`` — the same shape as
+        :meth:`pop_due` returns, but the store is left untouched so a
+        caller can decide per item whether it was really delivered.
+        """
+        due_items = []
+        for user_id, items in self._items.items():
+            for due, text, chat_id in items:
+                if due <= now:
+                    due_items.append((user_id, due, text, chat_id))
+        return due_items
+
+    def discard(self, item) -> bool:
+        """Remove one exact reminder ``(user_id, due, text, chat_id)``.
+
+        Returns True when an entry was removed. Used by
+        :func:`deliver_due_reminders` to drop a reminder only after its
+        send succeeded — a failed send leaves the reminder queued.
+        """
+        user_id, due, text, chat_id = item
+        items = self._items.get(str(user_id))
+        if not items:
+            return False
+        try:
+            items.remove((due, text, chat_id))
+        except ValueError:
+            return False
+        if items:
+            self._items[str(user_id)] = items
+        else:
+            del self._items[str(user_id)]
+        return True
+
     def pop_due(self, now: datetime) -> list:
         """Remove and return every reminder due at or before ``now``.
 
@@ -51,12 +86,20 @@ def deliver_due_reminders(store: Reminders, now: datetime, sender) -> int:
 
     ``sender`` is the registered adapter: any object with a
     ``send(chat_id, text)`` method (e.g. a wrapper around a platform's
-    client). Each due reminder is sent once as ``"⏰ Reminder: <text>"``
-    and removed from the store. Returns the number delivered.
+    client). Each due reminder is sent once as ``"⏰ Reminder: <text>"``.
+    A reminder is removed from the store only after its send succeeds:
+    if ``sender.send`` raises, that reminder stays queued for the next
+    delivery pass instead of being lost, and delivery continues with the
+    remaining reminders. Returns the number delivered.
     """
     delivered = 0
-    for _user_id, _due, text, chat_id in store.pop_due(now):
-        sender.send(chat_id, f"⏰ Reminder: {text}")
+    for item in store.peek_due(now):
+        _user_id, _due, text, chat_id = item
+        try:
+            sender.send(chat_id, f"⏰ Reminder: {text}")
+        except Exception:
+            continue
+        store.discard(item)
         delivered += 1
     return delivered
 

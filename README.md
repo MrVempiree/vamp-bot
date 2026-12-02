@@ -148,6 +148,12 @@ the sender, the framework brings the scheduling. The offline simulator
 demonstrates this end to end: `vamp-bot simulate --demo` jumps 6 minutes
 after the sample conversation and delivers the sample reminder.
 
+Reminders are **in-memory only**: they live in the `Reminders` store for
+the lifetime of the process and vanish on restart — there is no file or
+database backing them. If the sender fails to deliver a due reminder
+(network error, bad chat), the reminder stays queued and is retried on the
+next `deliver_reminders(now)` call instead of being lost.
+
 ## Tests
 
 ```bash

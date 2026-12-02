@@ -107,6 +107,63 @@ class ReminderDeliveryTests(unittest.TestCase):
             ConsoleSender().send("chat-1", "⏰ Reminder: hi")
         self.assertIn("bot> ⏰ Reminder: hi", buffer.getvalue())
 
+    def test_failed_send_keeps_reminder_queued_for_retry(self):
+        """Regression: a sender exception must not lose the reminder."""
+
+        class FlakySender:
+            def __init__(self):
+                self.sent = []
+                self.fail_next = True
+
+            def send(self, chat_id, text):
+                if self.fail_next:
+                    self.fail_next = False
+                    raise RuntimeError("network down")
+                self.sent.append((chat_id, text))
+
+        sender = FlakySender()
+        store = Reminders()
+        now = fixed_clock()
+        store.add("1", 5, "stretch", now, chat_id="chat-1")
+        due = now + timedelta(minutes=6)
+        self.assertEqual(deliver_due_reminders(store, due, sender), 0)
+        self.assertEqual(sender.sent, [])
+        # Still queued: /reminders lists it and the retry delivers it.
+        self.assertEqual(len(store.list_for("1")), 1)
+        self.assertEqual(deliver_due_reminders(store, due, sender), 1)
+        self.assertEqual(sender.sent, [("chat-1", "⏰ Reminder: stretch")])
+        self.assertEqual(store.list_for("1"), [])
+
+    def test_one_failed_send_does_not_block_the_others(self):
+        class ChatFailingSender:
+            def __init__(self):
+                self.sent = []
+
+            def send(self, chat_id, text):
+                if chat_id == "chat-bad":
+                    raise RuntimeError("that chat is unreachable")
+                self.sent.append((chat_id, text))
+
+        sender = ChatFailingSender()
+        store = Reminders()
+        now = fixed_clock()
+        store.add("1", 5, "bad one", now, chat_id="chat-bad")
+        store.add("2", 5, "good one", now, chat_id="chat-good")
+        due = now + timedelta(minutes=6)
+        self.assertEqual(deliver_due_reminders(store, due, sender), 1)
+        self.assertEqual(sender.sent, [("chat-good", "⏰ Reminder: good one")])
+        self.assertEqual(len(store.list_for("1")), 1)
+        self.assertEqual(store.list_for("2"), [])
+
+    def test_peek_due_does_not_remove(self):
+        store = Reminders()
+        now = fixed_clock()
+        store.add("1", 5, "stretch", now, chat_id="chat-1")
+        due = now + timedelta(minutes=6)
+        self.assertEqual(len(store.peek_due(due)), 1)
+        self.assertEqual(len(store.peek_due(due)), 1)
+        self.assertEqual(len(store.list_for("1")), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
